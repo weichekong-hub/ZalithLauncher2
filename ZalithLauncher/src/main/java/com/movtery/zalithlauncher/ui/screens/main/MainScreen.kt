@@ -186,7 +186,7 @@ fun MainScreen(
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .shadow(8.dp, RoundedCornerShape(28.dp))
                     .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.78f))
+                    .background(MaterialTheme.colorScheme.surface)
                     .height(48.dp),
                 mainScreenKey = mainScreenKey,
                 inLauncherScreen = inLauncherScreen,
