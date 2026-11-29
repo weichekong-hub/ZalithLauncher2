@@ -183,7 +183,8 @@ fun MainScreen(
             TopBar(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .fillMaxWidth(0.8f)
+                    .padding(vertical = 6.dp)
                     .clip(RoundedCornerShape(28.dp))
                     .background(MaterialTheme.colorScheme.surface)
                     .height(48.dp),
@@ -286,7 +287,8 @@ private fun <E: TitledNavKey> TopBar(
     ) {
         Row(
             modifier = modifier.padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
             AnimatedVisibility(visible = !inLauncherScreen) {
                 Row {
