@@ -125,12 +125,14 @@ object HomeCards {
         var memUsed by remember { mutableStateOf(0L) }
         var memTotal by remember { mutableStateOf(0L) }
         var storageFree by remember { mutableStateOf(0L) }
+        var cpuAvailable by remember { mutableStateOf(false) }
 
         LaunchedEffect(Unit) {
             var prevTotal = 0L
             var prevIdle = 0L
             while (true) {
                 val (total, idle) = withContext(Dispatchers.IO) { readCpuTicks() }
+                if (total > 0L) cpuAvailable = true
                 if (prevTotal > 0 && total > prevTotal) {
                     val dt = total - prevTotal
                     val di = idle - prevIdle
@@ -139,7 +141,7 @@ object HomeCards {
                 prevTotal = total
                 prevIdle = idle
 
-                val mem = withContext(Dispatchers.IO) { readMemInfo() }
+                val mem = withContext(Dispatchers.IO) { readMemInfo(context) }
                 memTotal = mem.first
                 memUsed = mem.first - mem.second
 
@@ -162,7 +164,8 @@ object HomeCards {
                     text = "设备状态",
                     style = MaterialTheme.typography.titleMedium
                 )
-                StatRow(label = "CPU", value = "$cpuUsage%")
+                StatRow(label = "CPU", value = if (cpuAvailable) "$cpuUsage%" else "N/A")
+                StatRow(label = "核心", value = "${Runtime.getRuntime().availableProcessors()} 核")
                 StatRow(label = "内存", value = formatGB(memUsed) + " / " + formatGB(memTotal))
                 StatRow(label = "存储", value = formatGB(storageFree) + " 可用")
             }
@@ -220,30 +223,26 @@ private fun StatRow(label: String, value: String) {
     }
 }
 
-/** 读 /proc/stat 前两列，返回 (总 tick, 空闲 tick) */
-private fun readCpuTicks(): Pair<Long, Long> {
-    val line = File("/proc/stat").useLines { it.firstOrNull() } ?: return 0L to 0L
-    if (!line.startsWith("cpu ")) return 0L to 0L
+/**
+ * 读 /proc/stat 前两列，返回 (总 tick, 空闲 tick)。
+ * 部分 Android 版本禁止普通应用读取该文件，失败时返回 (0, 0) 由界面显示 N/A。
+ */
+private fun readCpuTicks(): Pair<Long, Long> = runCatching {
+    val line = File("/proc/stat").useLines { it.firstOrNull() } ?: return@runCatching 0L to 0L
+    if (!line.startsWith("cpu ")) return@runCatching 0L to 0L
     val values = line.trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
-    if (values.size < 4) return 0L to 0L
+    if (values.size < 4) return@runCatching 0L to 0L
     val idle = values[3] + (values.getOrNull(4) ?: 0L)
-    return values.sum() to idle
-}
+    values.sum() to idle
+}.getOrDefault(0L to 0L)
 
-/** 读 /proc/meminfo 返回 (总内存, 可用内存) */
-private fun readMemInfo(): Pair<Long, Long> {
-    var total = 0L
-    var available = 0L
-    File("/proc/meminfo").forEachLine { line ->
-        when {
-            line.startsWith("MemTotal:") ->
-                total = line.filter { it.isDigit() }.toLongOrNull()?.times(1024) ?: 0L
-            line.startsWith("MemAvailable:") ->
-                available = line.filter { it.isDigit() }.toLongOrNull()?.times(1024) ?: 0L
-        }
-    }
-    return total to available
-}
+/** 通过 ActivityManager 取 (总内存, 可用内存)，避免读受限的 /proc/meminfo */
+private fun readMemInfo(context: Context): Pair<Long, Long> = runCatching {
+    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+    val info = android.app.ActivityManager.MemoryInfo()
+    am.getMemoryInfo(info)
+    info.totalMem to info.availMem
+}.getOrDefault(0L to 0L)
 
 /** 存储可用空间（字节） */
 private fun readStorage(context: Context): Long = runCatching {
