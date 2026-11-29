@@ -205,7 +205,13 @@ fun MainScreen(
                     .fillMaxWidth(0.8f)
                     .padding(vertical = 6.dp)
                     .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(
+                        if (LauncherSettings.liquidGlass.state) {
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        }
+                    )
                     .height(48.dp),
                 mainScreenKey = mainScreenKey,
                 inLauncherScreen = inLauncherScreen,
