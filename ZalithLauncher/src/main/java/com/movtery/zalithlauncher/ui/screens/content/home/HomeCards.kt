@@ -20,18 +20,31 @@ package com.movtery.zalithlauncher.ui.screens.content.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import android.content.Context
+import android.os.StatFs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.File
 import com.movtery.cardgrid.model.CardLimits
 import com.movtery.cardgrid.model.CardType
 import com.movtery.zalithlauncher.BuildConfig
@@ -100,6 +113,60 @@ object HomeCards {
         if (BuildConfig.DEBUG) {
             add(debugWarningCard())
         }
+        add(deviceStatsCard())
+    }
+
+    /**
+     * 设备状态卡片：CPU 占用、内存、存储
+     */
+    private fun deviceStatsCard() = SystemCard(id = "system_device_stats") {
+        val context = LocalContext.current
+        var cpuUsage by remember { mutableStateOf(0) }
+        var memUsed by remember { mutableStateOf(0L) }
+        var memTotal by remember { mutableStateOf(0L) }
+        var storageFree by remember { mutableStateOf(0L) }
+
+        LaunchedEffect(Unit) {
+            var prevTotal = 0L
+            var prevIdle = 0L
+            while (true) {
+                val (total, idle) = withContext(Dispatchers.IO) { readCpuTicks() }
+                if (prevTotal > 0 && total > prevTotal) {
+                    val dt = total - prevTotal
+                    val di = idle - prevIdle
+                    cpuUsage = ((1f - di.toFloat() / dt) * 100f).toInt().coerceIn(0, 100)
+                }
+                prevTotal = total
+                prevIdle = idle
+
+                val mem = withContext(Dispatchers.IO) { readMemInfo() }
+                memTotal = mem.first
+                memUsed = mem.first - mem.second
+
+                val storage = withContext(Dispatchers.IO) { readStorage(context) }
+                storageFree = storage
+
+                delay(2000)
+            }
+        }
+
+        BackgroundCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "设备状态",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                StatRow(label = "CPU", value = "$cpuUsage%")
+                StatRow(label = "内存", value = formatGB(memUsed) + " / " + formatGB(memTotal))
+                StatRow(label = "存储", value = formatGB(storageFree) + " 可用")
+            }
+        }
     }
 
     /**
@@ -133,3 +200,55 @@ object HomeCards {
         }
     }
 }
+
+
+@Composable
+private fun StatRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+/** 读 /proc/stat 前两列，返回 (总 tick, 空闲 tick) */
+private fun readCpuTicks(): Pair<Long, Long> {
+    val line = File("/proc/stat").useLines { it.firstOrNull() } ?: return 0L to 0L
+    if (!line.startsWith("cpu ")) return 0L to 0L
+    val values = line.trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
+    if (values.size < 4) return 0L to 0L
+    val idle = values[3] + (values.getOrNull(4) ?: 0L)
+    return values.sum() to idle
+}
+
+/** 读 /proc/meminfo 返回 (总内存, 可用内存) */
+private fun readMemInfo(): Pair<Long, Long> {
+    var total = 0L
+    var available = 0L
+    File("/proc/meminfo").forEachLine { line ->
+        when {
+            line.startsWith("MemTotal:") ->
+                total = line.filter { it.isDigit() }.toLongOrNull()?.times(1024) ?: 0L
+            line.startsWith("MemAvailable:") ->
+                available = line.filter { it.isDigit() }.toLongOrNull()?.times(1024) ?: 0L
+        }
+    }
+    return total to available
+}
+
+/** 存储可用空间（字节） */
+private fun readStorage(context: Context): Long = runCatching {
+    StatFs(context.filesDir.path).availableBytes
+}.getOrDefault(0L)
+
+private fun formatGB(bytes: Long): String =
+    "%.1f GB".format(bytes / 1024.0 / 1024.0 / 1024.0)
