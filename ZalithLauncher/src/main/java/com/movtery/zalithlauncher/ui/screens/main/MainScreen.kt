@@ -102,6 +102,7 @@ import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.screens.content.AccountManageScreen
+import com.movtery.zalithlauncher.ui.screens.content.BuiltInFileManagerScreen
 import com.movtery.zalithlauncher.ui.screens.content.DownloadScreen
 import com.movtery.zalithlauncher.ui.screens.content.FileSelectorScreen
 import com.movtery.zalithlauncher.ui.screens.content.LauncherScreen
@@ -238,11 +239,7 @@ fun MainScreen(
                     )
                 },
                 openFileManager = {
-                    eventViewModel.sendEvent(
-                        EventViewModel.Event.OpenFileManager(
-                            rootPath = PathManager.DIR_FILES_EXTERNAL.absolutePath
-                        )
-                    )
+                    screenBackStackModel.mainScreen.navigateTo(NormalNavKey.FileManager)
                 },
                 changeExpandedState = {
                     changeTasksExpandedState()
@@ -664,6 +661,12 @@ private fun NavigationUI(
                     MultiplayerScreen(
                         backScreenViewModel = screenBackStackModel,
                         eventViewModel = eventViewModel
+                    )
+                }
+                entry<NormalNavKey.FileManager> { key ->
+                    BuiltInFileManagerScreen(
+                        key = key,
+                        backStackViewModel = screenBackStackModel
                     )
                 }
                 entry<NormalNavKey.LogView> { key ->
