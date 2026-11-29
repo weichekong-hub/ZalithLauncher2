@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -90,6 +91,8 @@ import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.components.BackgroundCard
 import com.movtery.zalithlauncher.ui.components.CardTitleLayout
+import com.movtery.zalithlauncher.ui.components.ColorPickerDialog
+import com.movtery.colorpicker.rememberColorPickerController
 import com.movtery.zalithlauncher.ui.components.TextRailItem
 import com.movtery.zalithlauncher.ui.guide.sendStartGuideOnce
 import com.movtery.zalithlauncher.ui.screens.BackStackNavKey
@@ -116,6 +119,7 @@ import com.movtery.zalithlauncher.ui.screens.navigateTo
 import com.movtery.zalithlauncher.ui.screens.onBack
 import com.movtery.zalithlauncher.ui.screens.rememberTransitionSpec
 import com.movtery.zalithlauncher.ui.theme.backgroundColor
+import com.movtery.zalithlauncher.ui.theme.ColorThemeType
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.festivals.FestivalTitleText
 import com.movtery.zalithlauncher.ui.theme.onBackgroundColor
@@ -151,6 +155,7 @@ fun MainScreen(
     }
 
     val isTaskMenuExpanded = LauncherSettings.launcherTaskMenuExpanded.state
+    var showColorPicker by remember { mutableStateOf(false) }
 
     fun changeTasksExpandedState() {
         LauncherSettings.launcherTaskMenuExpanded.save(!isTaskMenuExpanded)
@@ -176,6 +181,20 @@ fun MainScreen(
         color = backgroundColor,
         contentColor = onBackgroundColor()
     ) {
+        if (showColorPicker) {
+            val initialColor = LauncherSettings.launcherCustomColor.state
+            val colorController = rememberColorPickerController(initialColor = Color(initialColor))
+            ColorPickerDialog(
+                colorController = colorController,
+                onCancel = { showColorPicker = false },
+                onConfirm = { color ->
+                    LauncherSettings.launcherCustomColor.save(color.toArgb())
+                    LauncherSettings.launcherColorTheme.save(ColorThemeType.CUSTOM)
+                    showColorPicker = false
+                }
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -222,6 +241,7 @@ fun MainScreen(
                 changeExpandedState = {
                     changeTasksExpandedState()
                 },
+                onOpenColorPicker = { showColorPicker = true },
             )
 
             Box(
@@ -271,6 +291,7 @@ private fun <E: TitledNavKey> TopBar(
     toMultiplayerScreen: () -> Unit,
     openFileManager: () -> Unit,
     changeExpandedState: () -> Unit,
+    onOpenColorPicker: () -> Unit,
 ) {
     val festivals = LocalFestivals.current
 
@@ -385,6 +406,14 @@ private fun <E: TitledNavKey> TopBar(
                             contentDescription = stringResource(R.string.main_task_menu)
                         )
                     }
+                }
+
+                IconButton(onClick = onOpenColorPicker) {
+                    Icon(
+                        modifier = Modifier.size(22.dp),
+                        painter = painterResource(R.drawable.ic_format_paint_outlined),
+                        contentDescription = "调色盘"
+                    )
                 }
 
                 IconButton(onClick = openFileManager) {
