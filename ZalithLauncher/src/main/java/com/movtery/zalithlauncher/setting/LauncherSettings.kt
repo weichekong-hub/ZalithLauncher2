@@ -91,6 +91,11 @@ object LauncherSettings : SettingsRegistry() {
     val launcherTaskMenuExpanded = boolSetting("launcherTaskMenuExpanded", true)
 
     /**
+     * 液态玻璃视觉风格
+     */
+    val liquidGlass = boolSetting("liquidGlass", false)
+
+    /**
      * 启动器背景元素不透明度
      */
     val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 80, 20..100)
