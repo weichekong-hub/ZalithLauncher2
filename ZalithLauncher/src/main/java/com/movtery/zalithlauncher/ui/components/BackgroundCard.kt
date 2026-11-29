@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CardElevation
 import androidx.compose.material3.HorizontalDivider
@@ -60,11 +61,11 @@ fun BackgroundCard(
     influencedByBackground: Boolean = true,
     shape: Shape = CardDefaults.shape,
     colors: CardColors = CardDefaults.cardColors(
-        containerColor = cardColor(influencedByBackground),
+        containerColor = glassCardColor(influencedByBackground),
         contentColor = onCardColor()
     ),
     elevation: CardElevation = flatCardElevation(),
-    blur: Int = LauncherSettings.backgroundBlur.state,
+    blur: Int = if (LauncherSettings.liquidGlass.state) 24 else LauncherSettings.backgroundBlur.state,
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -92,12 +93,12 @@ fun BackgroundCard(
     influencedByBackground: Boolean = true,
     shape: Shape = CardDefaults.shape,
     colors: CardColors = CardDefaults.cardColors(
-        containerColor = cardColor(influencedByBackground),
+        containerColor = glassCardColor(influencedByBackground),
         contentColor = onCardColor(),
         disabledContainerColor = cardColor(influencedByBackground)
     ),
     elevation: CardElevation = flatCardElevation(),
-    blur: Int = LauncherSettings.backgroundBlur.state,
+    blur: Int = if (LauncherSettings.liquidGlass.state) 24 else LauncherSettings.backgroundBlur.state,
     border: BorderStroke? = null,
     onClick: () -> Unit,
     enabled: Boolean = true,
@@ -133,7 +134,7 @@ fun CardTitleLayout(
         enabled = influencedByBackground
     ),
     contentColor: Color = onCardColor(),
-    blur: Int = LauncherSettings.backgroundBlur.state,
+    blur: Int = if (LauncherSettings.liquidGlass.state) 24 else LauncherSettings.backgroundBlur.state,
     content: @Composable @UiComposable ColumnScope.() -> Unit
 ) {
     Column(
@@ -152,3 +153,14 @@ fun CardTitleLayout(
         HorizontalDivider(modifier = Modifier.fillMaxWidth())
     }
 }
+
+/**
+ * 卡片底色：液态玻璃开启时用半透明表面，否则用普通卡片色
+ */
+@Composable
+private fun glassCardColor(influencedByBackground: Boolean): Color =
+    if (LauncherSettings.liquidGlass.state) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+    } else {
+        cardColor(influencedByBackground)
+    }
